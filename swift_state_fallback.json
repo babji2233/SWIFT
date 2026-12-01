@@ -1,0 +1,280 @@
+{
+  "settings": {
+    "_id": "swift_config",
+    "hardwareSettings": {
+      "boardProfile": "ESP32-30PIN",
+      "pumpPin": 27,
+      "pumpCapacityLpm": 4,
+      "flowMeterPin": 19,
+      "flowMeterKFactor": 419,
+      "lowFlowCutoffEnabled": true,
+      "lowFlowCutoffThresholdLpm": 0.8,
+      "lowFlowAction": "alert_and_stop_pump",
+      "offlineAutonomousFallback": "AUTO",
+      "loggingPaused": false,
+      "loggingIntervalSec": 5,
+      "rainSensorPin": 4,
+      "tankMonitoringEnabled": true,
+      "tankCapacityLiters": 1.85,
+      "tankHeightCm": 25,
+      "emptyDistanceCm": 24.1,
+      "fullDistanceCm": 5.4,
+      "ultrasonicTrigPin": 5,
+      "ultrasonicEchoPin": 18,
+      "refillMotorPin": 14,
+      "lowLevelDelayEnabled": false,
+      "lowLevelDelaySeconds": 10,
+      "fullLevelDelayEnabled": false,
+      "fullLevelDelaySeconds": 10,
+      "refillWatchdogEnabled": true,
+      "refillWatchdogMinGainPct": 5,
+      "refillWatchdogTimeoutMinutes": 3,
+      "tankSensorType": "Ultrasonic (JSN-SR04T)",
+      "tankLowLevelCutoffPct": 10,
+      "tankLowLevelAlertPct": 15,
+      "userBlockedPins": [
+        {
+          "pin": 22,
+          "purpose": "OLED Display (I2C SCL)"
+        },
+        {
+          "pin": 23,
+          "purpose": "Status LED Matrix"
+        },
+        {
+          "pin": 21,
+          "purpose": "OLED Display (I2C SDA)"
+        }
+      ]
+    },
+    "zones": [
+      {
+        "id": "zone-1",
+        "name": "Zone 1 — Tomato Bed",
+        "cropType": "Tomatoes (Loam Soil)",
+        "enabled": false,
+        "mode": "OFF",
+        "valvePin": 25,
+        "valveState": "CLOSED",
+        "rainCutoffOverride": false,
+        "startMoistureThreshold": 30,
+        "stopMoistureThreshold": 45,
+        "cycleIntervalHours": 6,
+        "runtimeMinutes": 10,
+        "maxManualRuntimeMinutes": 15,
+        "isManualWateringActive": false,
+        "manualTimeRemainingSeconds": 0,
+        "isWatchdogLocked": false,
+        "isLockedOut": false,
+        "minMoistureGainPercent": 2,
+        "responseWindowMinutes": 6,
+        "watchdogAction": "STOP_VALVE",
+        "applicableModes": [
+          "AUTO",
+          "SEMI-AUTO",
+          "MANUAL"
+        ],
+        "probes": [
+          {
+            "id": "z1-p1",
+            "label": "Soil S1",
+            "pin": 32,
+            "dryAdc": 3180,
+            "wetAdc": 1300,
+            "currentRawAdc": 0,
+            "currentMoisture": 0,
+            "status": "abnormal"
+          },
+          {
+            "id": "z1-p2",
+            "label": "Soil S2",
+            "pin": 33,
+            "dryAdc": 3180,
+            "wetAdc": 1300,
+            "currentRawAdc": 0,
+            "currentMoisture": 0,
+            "status": "abnormal"
+          }
+        ],
+        "currentAvgMoisture": null,
+        "zoneFlowRate": 0,
+        "wateringStartedAt": "Today, 12:43 AM",
+        "moistureHistory": [
+          {
+            "time": "10:00",
+            "moisture": 34
+          },
+          {
+            "time": "11:00",
+            "moisture": 35
+          },
+          {
+            "time": "12:00",
+            "moisture": 36
+          },
+          {
+            "time": "13:00",
+            "moisture": 36
+          },
+          {
+            "time": "14:00",
+            "moisture": 37
+          },
+          {
+            "time": "15:00",
+            "moisture": 42
+          },
+          {
+            "time": "16:00",
+            "moisture": 42
+          }
+        ],
+        "manualEndsAtMs": null,
+        "isPreemptedByManual": false,
+        "watchdogTimerSeconds": 0
+      },
+      {
+        "id": "zone-2",
+        "name": "Zone 2 — Vegetables",
+        "cropType": "Vegetables (Raised Bed)",
+        "enabled": true,
+        "mode": "AUTO",
+        "valvePin": 26,
+        "valveState": "CLOSED",
+        "rainCutoffOverride": true,
+        "startMoistureThreshold": 35,
+        "stopMoistureThreshold": 48,
+        "cycleIntervalHours": 8,
+        "runtimeMinutes": 15,
+        "maxManualRuntimeMinutes": 15,
+        "isManualWateringActive": false,
+        "manualTimeRemainingSeconds": 0,
+        "isWatchdogLocked": false,
+        "isLockedOut": false,
+        "minMoistureGainPercent": 2,
+        "responseWindowMinutes": 6,
+        "watchdogAction": "STOP_VALVE",
+        "applicableModes": [
+          "AUTO",
+          "SEMI-AUTO",
+          "MANUAL"
+        ],
+        "probes": [
+          {
+            "id": "z2-p1",
+            "label": "Soil S1",
+            "pin": 34,
+            "dryAdc": 3180,
+            "wetAdc": 1300,
+            "currentRawAdc": 3131,
+            "currentMoisture": 3,
+            "status": "active"
+          },
+          {
+            "id": "z2-p2",
+            "label": "Soil S2",
+            "pin": 35,
+            "dryAdc": 3180,
+            "wetAdc": 1300,
+            "currentRawAdc": 0,
+            "currentMoisture": 0,
+            "status": "abnormal"
+          }
+        ],
+        "currentAvgMoisture": 3,
+        "zoneFlowRate": 0,
+        "moistureHistory": [
+          {
+            "time": "10:00",
+            "moisture": 41
+          },
+          {
+            "time": "11:00",
+            "moisture": 41
+          },
+          {
+            "time": "12:00",
+            "moisture": 42
+          },
+          {
+            "time": "13:00",
+            "moisture": 42
+          },
+          {
+            "time": "14:00",
+            "moisture": 43
+          },
+          {
+            "time": "15:00",
+            "moisture": 42
+          },
+          {
+            "time": "16:00",
+            "moisture": 42
+          }
+        ],
+        "manualEndsAtMs": null,
+        "watchdogTimerSeconds": 0,
+        "isPreemptedByManual": false
+      },
+      {
+        "id": "zone-3-deleted",
+        "name": "Zone 3 — New Bed",
+        "cropType": "Berries (Acidic Soil)",
+        "enabled": false,
+        "mode": "OFF",
+        "valvePin": 0,
+        "valveState": "CLOSED",
+        "rainCutoffOverride": false,
+        "isDeleted": true,
+        "deletedAt": "2026-11-06T14:30:00Z",
+        "startMoistureThreshold": 30,
+        "stopMoistureThreshold": 45,
+        "cycleIntervalHours": 6,
+        "runtimeMinutes": 10,
+        "maxManualRuntimeMinutes": 15,
+        "probes": [],
+        "currentAvgMoisture": 0,
+        "zoneFlowRate": 0,
+        "isWatchdogLocked": false,
+        "isLockedOut": false,
+        "minMoistureGainPercent": 2,
+        "responseWindowMinutes": 6,
+        "watchdogAction": "STOP_VALVE",
+        "applicableModes": [
+          "AUTO",
+          "SEMI-AUTO",
+          "MANUAL"
+        ],
+        "moistureHistory": [],
+        "isManualWateringActive": false,
+        "manualTimeRemainingSeconds": 0,
+        "manualEndsAtMs": null,
+        "isPreemptedByManual": false,
+        "preemptedByZoneName": "Zone 2 — Vegetables"
+      }
+    ],
+    "simulationMode": false,
+    "faults": {
+      "lowFlowLockout": true,
+      "lowFlowLockoutReason": "Detected low flow (0.0 L/min < 0.8 L/min). Dry-run prevention activated.",
+      "lowFlowTriggeredAtMs": 1796130362133,
+      "isRefillWatchdogFault": false
+    },
+    "updatedAt": "2026-12-01T15:15:29.235Z"
+  },
+  "history": [],
+  "alerts": [
+    {
+      "id": "alt-low-flow-cutoff",
+      "code": "LOW_FLOW_CUTOFF",
+      "timestamp": "8:45:29 pm",
+      "severity": "critical",
+      "title": "Low Flow Safety Cutoff (Safety 4)",
+      "description": "Detected low flow (0.0 L/min < 0.8 L/min). Dry-run prevention activated.",
+      "active": true,
+      "createdAtMs": 1796138129317
+    }
+  ],
+  "aiChats": []
+}

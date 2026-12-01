@@ -1,0 +1,15 @@
+{
+  "emptyDistanceCm": 24.1,
+  "fullDistanceCm": 5.4,
+  "tankCapacityLiters": 1.85,
+  "lowLevelDelayEnabled": false,
+  "lowLevelDelaySeconds": 10,
+  "fullLevelDelayEnabled": false,
+  "fullLevelDelaySeconds": 10,
+  "ultrasonicTrigPin": 5,
+  "ultrasonicEchoPin": 18,
+  "refillMotorPin": 14,
+  "refillWatchdogEnabled": true,
+  "refillWatchdogMinGainPct": 5,
+  "refillWatchdogTimeoutMinutes": 3
+}

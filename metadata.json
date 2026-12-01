@@ -1,0 +1,6 @@
+{
+  "name": "Project SWIFT - Smart Water Irrigation Farm Technology",
+  "description": "Master IoT irrigation management system with dynamic ESP32 30-pin allocation, 3-way water audit reconciliation, multi-tier hydraulic safety fail-safes, and 8 comprehensive operational pages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
