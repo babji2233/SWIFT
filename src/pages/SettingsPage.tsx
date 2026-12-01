@@ -85,6 +85,7 @@ export const SettingsPage: React.FC = () => {
   const [newBlockedPin, setNewBlockedPin] = useState<number>(21);
   const [newBlockedPurpose, setNewBlockedPurpose] = useState('');
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
+  const [firmwareCopied, setFirmwareCopied] = useState(false);
 
   // Clean Edit/Lock Mode & Live Capture States for Tank Monitoring
   const [isEditingTank, setIsEditingTank] = useState(false);
@@ -1795,6 +1796,74 @@ export const SettingsPage: React.FC = () => {
                 </span>
               </div>
             </div>
+          </div>
+
+          {/* Cloud Render HTTPS ESP32 Firmware Template */}
+          <div className="p-4 bg-slate-900 text-slate-100 rounded-xl border border-slate-800 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-white">ESP32 Cloud Firmware Template (Render HTTPS)</h3>
+                <p className="text-[11px] text-slate-400">
+                  Pre-configured for <code className="text-emerald-300">WiFiClientSecure</code>, ZJ-S201 (<code className="text-emerald-300">6.98</code> / 419 p/L), <code className="text-emerald-300">syncDynamicPins(res)</code>, and <code className="text-emerald-300">useTankSensor = true</code>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const snippet = `#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+
+const char* WIFI_SSID       = "YOUR_WIFI_NAME";
+const char* WIFI_PASSWORD   = "YOUR_WIFI_PASSWORD";
+const char* SERVER_SYNC_URL = "https://swift-1w6r.onrender.com/api/esp32/sync";
+const char* DEVICE_ID       = "SWIFT-ESP32-NODE-7842";
+const char* AUTH_TOKEN      = "tok_live_swift_98a72cfb01934e";
+
+bool useTankSensor = true; // Set to false if testing without HC-SR04 connected
+const float FLOW_CALIBRATION_FACTOR = 6.98; // ZJ-S201 (419 pulses/L)
+
+// Inside loop() sync:
+WiFiClientSecure client;
+client.setInsecure();
+HTTPClient http;
+http.begin(client, SERVER_SYNC_URL);
+http.addHeader("Content-Type", "application/json");
+int httpCode = http.POST(payload);
+if (httpCode == 200) {
+  StaticJsonDocument<1024> respDoc;
+  if (!deserializeJson(respDoc, http.getString())) {
+    JsonObject res = respDoc.as<JsonObject>();
+    syncDynamicPins(res);
+    const char* cmdPump   = res["commands"]["mainPump"]    | "OFF";
+    const char* cmdRefill = res["commands"]["refillMotor"] | "OFF";
+    applyValvesAndPump(res, cmdPump, cmdRefill);
+  }
+}`;
+                  navigator.clipboard?.writeText(snippet);
+                  setFirmwareCopied(true);
+                  setTimeout(() => setFirmwareCopied(false), 2500);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+              >
+                {firmwareCopied ? 'Copied!' : 'Copy Firmware Snippet'}
+              </button>
+            </div>
+            <pre className="p-3 bg-slate-950 rounded-lg border border-slate-800 overflow-x-auto text-[11px] font-mono text-emerald-200 leading-relaxed">
+{`const char* WIFI_SSID       = "YOUR_WIFI_NAME";
+const char* WIFI_PASSWORD   = "YOUR_WIFI_PASSWORD";
+const char* SERVER_SYNC_URL = "https://swift-1w6r.onrender.com/api/esp32/sync";
+bool useTankSensor = true; // Set to false if testing without HC-SR04
+const float FLOW_CALIBRATION_FACTOR = 6.98; // ZJ-S201 (419 pulses/L)
+
+WiFiClientSecure client;
+client.setInsecure();
+http.begin(client, SERVER_SYNC_URL);
+// On 200 OK:
+syncDynamicPins(res);
+applyValvesAndPump(res, cmdPump, cmdRefill);`}
+            </pre>
           </div>
         </div>
       )}

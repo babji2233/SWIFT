@@ -131,7 +131,9 @@
         ],
         "manualEndsAtMs": null,
         "isPreemptedByManual": false,
-        "watchdogTimerSeconds": 0
+        "watchdogTimerSeconds": 0,
+        "watchdogFaultReason": null,
+        "moistureAtWateringStart": null
       },
       {
         "id": "zone-2",
@@ -166,8 +168,8 @@
             "pin": 34,
             "dryAdc": 3180,
             "wetAdc": 1300,
-            "currentRawAdc": 3131,
-            "currentMoisture": 3,
+            "currentRawAdc": 3245,
+            "currentMoisture": 0,
             "status": "active"
           },
           {
@@ -181,7 +183,7 @@
             "status": "abnormal"
           }
         ],
-        "currentAvgMoisture": 3,
+        "currentAvgMoisture": 0,
         "zoneFlowRate": 0,
         "moistureHistory": [
           {
@@ -215,7 +217,10 @@
         ],
         "manualEndsAtMs": null,
         "watchdogTimerSeconds": 0,
-        "isPreemptedByManual": false
+        "isPreemptedByManual": false,
+        "preemptedByZoneName": null,
+        "watchdogFaultReason": null,
+        "moistureAtWateringStart": null
       },
       {
         "id": "zone-3-deleted",
@@ -254,16 +259,700 @@
         "preemptedByZoneName": "Zone 2 — Vegetables"
       }
     ],
-    "simulationMode": false,
+    "simulationMode": true,
     "faults": {
       "lowFlowLockout": true,
       "lowFlowLockoutReason": "Detected low flow (0.0 L/min < 0.8 L/min). Dry-run prevention activated.",
       "lowFlowTriggeredAtMs": 1796130362133,
-      "isRefillWatchdogFault": false
+      "isRefillWatchdogFault": false,
+      "refillFaultReason": null
     },
-    "updatedAt": "2026-12-01T15:15:29.235Z"
+    "updatedAt": "2026-12-01T16:34:30.098Z"
   },
-  "history": [],
+  "history": [
+    {
+      "timestamp": 1796142359948,
+      "recordedAt": "2026-12-01T16:25:59.948Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 0,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 3248,
+          "moisturePct": 0,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796142359948"
+    },
+    {
+      "timestamp": 1796141674777,
+      "recordedAt": "2026-12-01T16:14:34.777Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 0,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 3249,
+          "moisturePct": 0,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141674777"
+    },
+    {
+      "timestamp": 1796141668900,
+      "recordedAt": "2026-12-01T16:14:28.900Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 0,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 3249,
+          "moisturePct": 0,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141668900"
+    },
+    {
+      "timestamp": 1796141662870,
+      "recordedAt": "2026-12-01T16:14:22.870Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 0,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 3251,
+          "moisturePct": 0,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141662870"
+    },
+    {
+      "timestamp": 1796141656926,
+      "recordedAt": "2026-12-01T16:14:16.926Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 0,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 3250,
+          "moisturePct": 0,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141656926"
+    },
+    {
+      "timestamp": 1796141650724,
+      "recordedAt": "2026-12-01T16:14:10.724Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 0,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 3248,
+          "moisturePct": 0,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141650724"
+    },
+    {
+      "timestamp": 1796141644623,
+      "recordedAt": "2026-12-01T16:14:04.623Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 43,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 2369,
+          "moisturePct": 43,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141644623"
+    },
+    {
+      "timestamp": 1796141638722,
+      "recordedAt": "2026-12-01T16:13:58.722Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 31,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 2589,
+          "moisturePct": 31,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141638722"
+    },
+    {
+      "timestamp": 1796141632792,
+      "recordedAt": "2026-12-01T16:13:52.792Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 0,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 3238,
+          "moisturePct": 0,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141632792"
+    },
+    {
+      "timestamp": 1796141626436,
+      "recordedAt": "2026-12-01T16:13:46.436Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 0,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 3241,
+          "moisturePct": 0,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141626436"
+    },
+    {
+      "timestamp": 1796141620335,
+      "recordedAt": "2026-12-01T16:13:40.335Z",
+      "deviceId": "SWIFT-ESP32-NODE-7842",
+      "rainDetected": false,
+      "flowRateLpm": 0,
+      "rawTankDistanceCm": 10,
+      "tankLevelPct": 75.4,
+      "tankVolumeLiters": 1.39,
+      "tankSensorFault": false,
+      "mainPumpState": "OFF",
+      "refillMotorState": "IDLE",
+      "valves": {
+        "25": "CLOSED",
+        "26": "CLOSED"
+      },
+      "zones": [
+        {
+          "id": "zone-1",
+          "name": "Zone 1 — Tomato Bed",
+          "mode": "OFF",
+          "avgMoisture": null,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        },
+        {
+          "id": "zone-2",
+          "name": "Zone 2 — Vegetables",
+          "mode": "AUTO",
+          "avgMoisture": 0,
+          "valveState": "CLOSED",
+          "flowRateLpm": 0
+        }
+      ],
+      "probes": [
+        {
+          "pin": 32,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 33,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        },
+        {
+          "pin": 34,
+          "rawAdc": 3239,
+          "moisturePct": 0,
+          "fault": false
+        },
+        {
+          "pin": 35,
+          "rawAdc": 0,
+          "moisturePct": 0,
+          "fault": true
+        }
+      ],
+      "id": "hist-1796141620335"
+    }
+  ],
   "alerts": [
     {
       "id": "alt-low-flow-cutoff",
@@ -276,5 +965,54 @@
       "createdAtMs": 1796138129317
     }
   ],
-  "aiChats": []
+  "aiChats": [
+    {
+      "id": "msg-u-1796141794586",
+      "role": "user",
+      "content": "what is the mean of swift",
+      "timestamp": "04:16 PM",
+      "timestampMs": 1796141794586
+    },
+    {
+      "id": "msg-a-1796141794587",
+      "role": "assistant",
+      "content": "The acronym \"SWIFT\" stands for:\n\n**S**mart **W**ater **I**rrigation **F**arming **T**echnology",
+      "providerUsed": "Gemini (gemini-2.5-flash)",
+      "tierUsed": "Tier 1: Gemini (gemini-2.5-flash)",
+      "timestamp": "04:16 PM",
+      "timestampMs": 1796141794587
+    },
+    {
+      "id": "msg-u-1796141833924",
+      "role": "user",
+      "content": "tell that this website is fully working or any issue are there",
+      "timestamp": "04:17 PM",
+      "timestampMs": 1796141833924
+    },
+    {
+      "id": "msg-a-1796141833925",
+      "role": "assistant",
+      "content": "### 🌿 SWIFT Agronomic & Telemetry Insights\n\n**Current System Overview:**\n- **Flow Telemetry:** Inline pulse monitoring operating normally.\n- **Safety Interlocks:** Rain cutoff, tank floor mandatory lock (10%), and offline autonomous fallback active.\n- **Asymmetric Timing:** 500ms valve pre-open and 1000ms pump shutdown delay prevent water hammer and line cavitation.\n\nAsk any specific question regarding crop hydration setpoints, hydraulic valve sequencing, 3-way reconciliation, or hardware pin allocation!",
+      "providerUsed": "Local SWIFT Rule Engine",
+      "tierUsed": "Tier 3: Local SWIFT Rule Engine",
+      "timestamp": "04:17 PM",
+      "timestampMs": 1796141833925
+    },
+    {
+      "id": "msg-u-1796142372248",
+      "role": "user",
+      "content": "tell that this website is fully working or any issue are there",
+      "timestamp": "04:26 PM",
+      "timestampMs": 1796142372248
+    },
+    {
+      "id": "msg-a-1796142372249",
+      "role": "assistant",
+      "content": "### 🌿 SWIFT Agronomic & Telemetry Insights\n\n**Current System Overview:**\n- **Flow Telemetry:** Inline pulse monitoring operating normally.\n- **Safety Interlocks:** Rain cutoff, tank floor mandatory lock (10%), and offline autonomous fallback active.\n- **Asymmetric Timing:** 500ms valve pre-open and 1000ms pump shutdown delay prevent water hammer and line cavitation.\n\nAsk any specific question regarding crop hydration setpoints, hydraulic valve sequencing, 3-way reconciliation, or hardware pin allocation!",
+      "providerUsed": "Local SWIFT Rule Engine",
+      "tierUsed": "Tier 3: Local SWIFT Rule Engine",
+      "timestamp": "04:26 PM",
+      "timestampMs": 1796142372249
+    }
+  ]
 }

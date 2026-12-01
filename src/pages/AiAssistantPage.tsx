@@ -88,7 +88,7 @@ export const AiAssistantPage: React.FC = () => {
       cards.push({
         key: 'openrouter',
         title: 'Tier 2: OpenRouter Free',
-        subtitle: 'google/gemma-4-31b-it:free -> nvidia/nemotron-3.5-lightning:free',
+        subtitle: 'nvidia/nemotron-3-ultra-550b-a55b:free -> google/gemma-4-31b-it:free',
         badgeClass: 'bg-blue-50 border-blue-200 text-blue-900',
         dotClass: 'bg-blue-500',
         subClass: 'text-blue-700',

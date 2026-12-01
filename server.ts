@@ -146,8 +146,8 @@ app.get('/api/ai/status', (req, res) => {
     openrouter: Boolean(process.env.OPENROUTER_API_KEY?.trim()),
     localRuleEngine: true,
     openrouterModels: [
+      'nvidia/nemotron-3-ultra-550b-a55b:free',
       'google/gemma-4-31b-it:free',
-      'nvidia/nemotron-3.5-lightning:free',
     ],
   });
 });
@@ -232,15 +232,31 @@ app.post('/api/gemini/assistant', async (req, res) => {
   const enrichedContext = {
     ...(telemetryContext || {}),
     serverLive: {
-      simulationMode: settingsDoc.simulationMode,
+      dbStatus: getMongoStatus().dbStatus,
+      esp32Online: liveSnap.isOnline,
       isEsp32Online: liveSnap.isOnline,
+      lastSyncAgoSec: liveSnap.secondsSinceHeartbeat,
+      demoMode: settingsDoc.simulationMode,
+      simulationMode: settingsDoc.simulationMode,
       mainPumpState: liveSnap.effectiveCommands.mainPump,
       refillMotorState: liveSnap.refillMotorState,
       flowRateLpm: Number(liveSnap.rawTel?.flowRateLpm ?? 0),
+      tankStatus: {
+        levelPct: liveSnap.tankCalc.tankLevelPct,
+        volumeLiters: liveSnap.tankCalc.tankVolumeLiters,
+        sensorFault: liveSnap.tankCalc.tankSensorFault,
+        refillMotorState: liveSnap.refillMotorState,
+      },
       tankLevelPct: liveSnap.tankCalc.tankLevelPct,
       tankSensorFault: liveSnap.tankCalc.tankSensorFault,
       rainDetected: Boolean(liveSnap.rawTel?.rainDetected),
       faults: settingsDoc.faults,
+      activeFaults: activeFaults.map(f => ({
+        id: f.id,
+        title: f.title,
+        severity: f.severity,
+        description: f.description,
+      })),
       activeFaultTitles: activeFaults.map(f => f.title),
       zones: settingsDoc.zones
         .filter(z => !z.isDeleted)
@@ -254,6 +270,7 @@ app.post('/api/gemini/assistant', async (req, res) => {
           startThreshold: z.startMoistureThreshold,
           stopThreshold: z.stopMoistureThreshold,
           isWatchdogLocked: z.isWatchdogLocked,
+          isLockedOut: z.isLockedOut,
         })),
     },
   };
@@ -296,10 +313,10 @@ Live Farm Telemetry & Fault Context: ${JSON.stringify(enrichedContext)}`;
     }
   }
 
-  // Tier 2: OpenRouter Free (google/gemma-4-31b-it:free -> nvidia/nemotron-3.5-lightning:free)
+  // Tier 2: OpenRouter Free (nvidia/nemotron-3-ultra-550b-a55b:free -> google/gemma-4-31b-it:free)
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!responseText && openRouterKey) {
-    for (const orModel of ['google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-lightning:free']) {
+    for (const orModel of ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free']) {
       const orText = await queryOpenRouterModel(openRouterKey, orModel, systemInstruction, prompt);
       if (orText) {
         responseText = orText;
