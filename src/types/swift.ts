@@ -233,6 +233,7 @@ export interface AiChatMessage {
   content: string;
   providerUsed?: string;
   tierUsed?: string;
+  fallbackReason?: string;
   timestamp: string;
   timestampMs: number;
 }

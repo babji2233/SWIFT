@@ -210,6 +210,7 @@ Ask any technical or agronomic question, or click one of the quick diagnosis chi
         content: data.response || 'No response returned from the model.',
         providerUsed: data.providerUsed || data.tierUsed || 'Local SWIFT Rule Engine',
         tierUsed: data.tierUsed,
+        fallbackReason: data.fallbackReason,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         timestampMs: Date.now(),
       };
@@ -337,6 +338,12 @@ Ask any technical or agronomic question, or click one of the quick diagnosis chi
                 <div className="prose prose-xs max-w-none space-y-2 whitespace-pre-wrap">
                   {msg.content}
                 </div>
+
+                {msg.role === 'assistant' && msg.fallbackReason && (
+                  <div className="mt-2 pt-1.5 border-t border-slate-200/80 text-[10px] font-mono text-amber-700/90">
+                    Fallback reason: {msg.fallbackReason}
+                  </div>
+                )}
               </div>
             </div>
           ))}

@@ -171,12 +171,56 @@ app.delete('/api/ai/history', async (req, res) => {
   }
 });
 
+async function queryGeminiDirect(
+  apiKey: string,
+  systemInstruction: string,
+  prompt: string
+): Promise<{ text: string | null; error?: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  try {
+    const resp = await fetch(url, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      }),
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => '');
+      const msg = `HTTP ${resp.status}${errText ? ` (${errText.slice(0, 120)})` : ''}`;
+      console.error(`[AI] Tier 1 (gemini-2.5-flash) failed: ${msg}`);
+      return { text: null, error: `HTTP ${resp.status}` };
+    }
+
+    const data: any = await resp.json();
+    const content = data?.candidates?.[0]?.content?.parts
+      ?.map((p: any) => p?.text || '')
+      .join('')
+      .trim();
+    if (!content) {
+      return { text: null, error: 'empty response' };
+    }
+    return { text: content };
+  } catch (err: any) {
+    const msg = err?.name === 'AbortError' ? 'timeout' : err?.message || 'network error';
+    console.error(`[AI] Tier 1 (gemini-2.5-flash) failed: ${msg}`);
+    return { text: null, error: msg };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function queryOpenRouterModel(
   apiKey: string,
   model: string,
   systemInstruction: string,
   prompt: string
-): Promise<string | null> {
+): Promise<{ text: string | null; error?: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
@@ -201,15 +245,19 @@ async function queryOpenRouterModel(
     if (!resp.ok) {
       const errText = await resp.text().catch(() => '');
       console.warn(`[AI] OpenRouter (${model}) HTTP ${resp.status}: ${errText.slice(0, 200)}`);
-      return null;
+      return { text: null, error: `HTTP ${resp.status}` };
     }
 
     const data: any = await resp.json();
     const content = data?.choices?.[0]?.message?.content;
-    return typeof content === 'string' && content.trim().length > 0 ? content.trim() : null;
+    if (typeof content === 'string' && content.trim().length > 0) {
+      return { text: content.trim() };
+    }
+    return { text: null, error: 'empty response' };
   } catch (err: any) {
-    console.warn(`[AI] OpenRouter (${model}) failed:`, err?.message || err);
-    return null;
+    const msg = err?.name === 'AbortError' ? 'timeout' : err?.message || 'network error';
+    console.warn(`[AI] OpenRouter (${model}) failed: ${msg}`);
+    return { text: null, error: msg };
   } finally {
     clearTimeout(timer);
   }
@@ -289,49 +337,54 @@ Live Farm Telemetry & Fault Context: ${JSON.stringify(enrichedContext)}`;
   let responseText: string | null = null;
   let providerUsed = 'Local SWIFT Rule Engine';
   let tierUsed = 'Tier 3: Local SWIFT Rule Engine';
+  let fallbackReason: string | undefined;
+
+  const failureReasons: string[] = [];
 
   // Tier 1: Gemini API (GEMINI_API_KEY)
-  if (geminiClient) {
-    const modelName = 'gemini-2.5-flash';
-    try {
-      const generatePromise = geminiClient.models.generateContent({
-        model: modelName,
-        contents: prompt,
-        config: { systemInstruction },
-      });
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(`Gemini timeout (${modelName})`)), 8000)
-      );
-      const response: any = await Promise.race([generatePromise, timeoutPromise]);
-      if (response?.text && response.text.trim().length > 0) {
-        responseText = response.text.trim();
-        providerUsed = `Gemini (${modelName})`;
-        tierUsed = `Tier 1: ${providerUsed}`;
-      }
-    } catch (err: any) {
-      console.error(`[AI] Tier 1 (${modelName}) failed:`, err?.message || err);
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (geminiKey) {
+    const gemRes = await queryGeminiDirect(geminiKey, systemInstruction, prompt);
+    if (gemRes.text) {
+      responseText = gemRes.text;
+      providerUsed = 'Gemini (gemini-2.5-flash)';
+      tierUsed = `Tier 1: ${providerUsed}`;
+    } else {
+      failureReasons.push(`Gemini: ${gemRes.error || 'failed'}`);
     }
+  } else {
+    failureReasons.push('Gemini: missing key');
   }
 
   // Tier 2: OpenRouter Free (nvidia/nemotron-3-ultra-550b-a55b:free -> google/gemma-4-31b-it:free)
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
-  if (!responseText && openRouterKey) {
-    for (const orModel of ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free']) {
-      const orText = await queryOpenRouterModel(openRouterKey, orModel, systemInstruction, prompt);
-      if (orText) {
-        responseText = orText;
-        providerUsed = `OpenRouter (${orModel})`;
-        tierUsed = `Tier 2: ${providerUsed}`;
-        break;
+  if (!responseText) {
+    if (openRouterKey) {
+      let lastOrErr = 'failed';
+      for (const orModel of ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free']) {
+        const orRes = await queryOpenRouterModel(openRouterKey, orModel, systemInstruction, prompt);
+        if (orRes.text) {
+          responseText = orRes.text;
+          providerUsed = `OpenRouter (${orModel})`;
+          tierUsed = `Tier 2: ${providerUsed}`;
+          break;
+        }
+        lastOrErr = orRes.error || 'failed';
       }
+      if (!responseText) {
+        failureReasons.push(`OpenRouter: ${lastOrErr}`);
+      }
+    } else {
+      failureReasons.push('OpenRouter: missing key');
     }
   }
 
-  // Tier 3: Local SWIFT Rule Engine (Offline fallback)
+  // Tier 3: Local SWIFT Rule Engine (Offline fallback ONLY if both Tier 1 & Tier 2 fail)
   if (!responseText) {
     responseText = runDeterministicRuleEngine(prompt, enrichedContext);
     providerUsed = 'Local SWIFT Rule Engine';
     tierUsed = 'Tier 3: Local SWIFT Rule Engine';
+    fallbackReason = failureReasons.join(' | ');
   }
 
   // Persist Q&A messages into MongoDB `ai_chats`
@@ -350,6 +403,7 @@ Live Farm Telemetry & Fault Context: ${JSON.stringify(enrichedContext)}`;
         content: responseText,
         providerUsed,
         tierUsed,
+        ...(fallbackReason ? { fallbackReason } : {}),
         timestamp: timeLabel,
         timestampMs: now + 1,
       },
@@ -362,6 +416,7 @@ Live Farm Telemetry & Fault Context: ${JSON.stringify(enrichedContext)}`;
     response: responseText,
     providerUsed,
     tierUsed,
+    ...(fallbackReason ? { fallbackReason } : {}),
     success: true,
   });
 });

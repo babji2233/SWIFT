@@ -259,7 +259,7 @@
         "preemptedByZoneName": "Zone 2 — Vegetables"
       }
     ],
-    "simulationMode": true,
+    "simulationMode": false,
     "faults": {
       "lowFlowLockout": true,
       "lowFlowLockoutReason": "Detected low flow (0.0 L/min < 0.8 L/min). Dry-run prevention activated.",
@@ -267,7 +267,7 @@
       "isRefillWatchdogFault": false,
       "refillFaultReason": null
     },
-    "updatedAt": "2026-12-01T16:34:30.098Z"
+    "updatedAt": "2026-12-01T16:45:28.775Z"
   },
   "history": [
     {
@@ -955,6 +955,16 @@
   ],
   "alerts": [
     {
+      "id": "alt-refill-watchdog-fault",
+      "code": "REFILL_WATCHDOG",
+      "timestamp": "4:37:02 PM",
+      "severity": "critical",
+      "title": "Tank Refill Pipeline Issue Detected",
+      "description": "Refill Pipeline Issue: Tank did not gain 5% in 3 min — check supply line/motor",
+      "active": true,
+      "createdAtMs": 1796143022495
+    },
+    {
       "id": "alt-low-flow-cutoff",
       "code": "LOW_FLOW_CUTOFF",
       "timestamp": "8:45:29 pm",
@@ -967,52 +977,21 @@
   ],
   "aiChats": [
     {
-      "id": "msg-u-1796141794586",
+      "id": "msg-u-1796144119185",
       "role": "user",
-      "content": "what is the mean of swift",
-      "timestamp": "04:16 PM",
-      "timestampMs": 1796141794586
+      "content": "Is this website working properly or are there any issues?",
+      "timestamp": "10:25 pm",
+      "timestampMs": 1796144119185
     },
     {
-      "id": "msg-a-1796141794587",
-      "role": "assistant",
-      "content": "The acronym \"SWIFT\" stands for:\n\n**S**mart **W**ater **I**rrigation **F**arming **T**echnology",
-      "providerUsed": "Gemini (gemini-2.5-flash)",
-      "tierUsed": "Tier 1: Gemini (gemini-2.5-flash)",
-      "timestamp": "04:16 PM",
-      "timestampMs": 1796141794587
-    },
-    {
-      "id": "msg-u-1796141833924",
-      "role": "user",
-      "content": "tell that this website is fully working or any issue are there",
-      "timestamp": "04:17 PM",
-      "timestampMs": 1796141833924
-    },
-    {
-      "id": "msg-a-1796141833925",
+      "id": "msg-a-1796144119186",
       "role": "assistant",
       "content": "### 🌿 SWIFT Agronomic & Telemetry Insights\n\n**Current System Overview:**\n- **Flow Telemetry:** Inline pulse monitoring operating normally.\n- **Safety Interlocks:** Rain cutoff, tank floor mandatory lock (10%), and offline autonomous fallback active.\n- **Asymmetric Timing:** 500ms valve pre-open and 1000ms pump shutdown delay prevent water hammer and line cavitation.\n\nAsk any specific question regarding crop hydration setpoints, hydraulic valve sequencing, 3-way reconciliation, or hardware pin allocation!",
       "providerUsed": "Local SWIFT Rule Engine",
       "tierUsed": "Tier 3: Local SWIFT Rule Engine",
-      "timestamp": "04:17 PM",
-      "timestampMs": 1796141833925
-    },
-    {
-      "id": "msg-u-1796142372248",
-      "role": "user",
-      "content": "tell that this website is fully working or any issue are there",
-      "timestamp": "04:26 PM",
-      "timestampMs": 1796142372248
-    },
-    {
-      "id": "msg-a-1796142372249",
-      "role": "assistant",
-      "content": "### 🌿 SWIFT Agronomic & Telemetry Insights\n\n**Current System Overview:**\n- **Flow Telemetry:** Inline pulse monitoring operating normally.\n- **Safety Interlocks:** Rain cutoff, tank floor mandatory lock (10%), and offline autonomous fallback active.\n- **Asymmetric Timing:** 500ms valve pre-open and 1000ms pump shutdown delay prevent water hammer and line cavitation.\n\nAsk any specific question regarding crop hydration setpoints, hydraulic valve sequencing, 3-way reconciliation, or hardware pin allocation!",
-      "providerUsed": "Local SWIFT Rule Engine",
-      "tierUsed": "Tier 3: Local SWIFT Rule Engine",
-      "timestamp": "04:26 PM",
-      "timestampMs": 1796142372249
+      "fallbackReason": "Gemini: timeout | OpenRouter: HTTP 429",
+      "timestamp": "10:25 pm",
+      "timestampMs": 1796144119186
     }
   ]
 }
