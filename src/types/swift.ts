@@ -135,6 +135,7 @@ export interface HardwareSettings {
   refillWatchdogEnabled: boolean; // default: true
   refillWatchdogMinGainPct: number; // default: 5%
   refillWatchdogTimeoutMinutes: number; // default: 3 min
+  refillWatchdogTimeoutSeconds?: number; // exact seconds SSOT (e.g. 10s when set to 10 sec)
 
   // User-blocked pins (for OLED, I2C, LEDs)
   userBlockedPins: { pin: number; purpose: string }[];

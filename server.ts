@@ -31,8 +31,10 @@ import {
 } from './serverDb';
 import {
   EspRuntimeState,
+  clearTankFaultsWhenDisabled,
   computeRuntimeTankMetrics,
   createInitialRuntimeState,
+  evaluateTankRefillWatchdog,
   getEffectiveCommands,
   processEsp32Sync,
   resetServerSafetyFault,
@@ -541,46 +543,10 @@ function startBackgroundEngineTicker() {
       const tankCalc = computeRuntimeTankMetrics(rawDist, hw);
       const currentPct = tankCalc.tankLevelPct ?? 0;
 
-      // 1. Tank Refill Watchdog — Pipeline Issue Detection
-      if (
-        espRuntime.actuatorCommands.refillMotor === 'ON' &&
-        hw.refillWatchdogEnabled &&
-        espRuntime.refillStartSnapshot &&
-        tankCalc.hasReading &&
-        !tankCalc.tankSensorFault
-      ) {
-        const elapsedMs = now - espRuntime.refillStartSnapshot.startTimeMs;
-        const timeoutMs = (hw.refillWatchdogTimeoutMinutes || 3) * 60 * 1000;
-        const gainPct = currentPct - espRuntime.refillStartSnapshot.startPct;
-        const minGainPct = hw.refillWatchdogMinGainPct ?? 5;
-
-        if (elapsedMs >= timeoutMs && gainPct < minGainPct) {
-          console.warn(
-            `[WATCHDOG] Tank Refill Fault: Gained ${gainPct.toFixed(1)}% in ${(elapsedMs / 60000).toFixed(1)} min.`
-          );
-          espRuntime.actuatorCommands.refillMotor = 'OFF';
-          espRuntime.isRefillLatched = false;
-          espRuntime.refillStartSnapshot = null;
-          const reason = `Refill Pipeline Issue: Tank did not gain ${minGainPct}% in ${hw.refillWatchdogTimeoutMinutes} min — check supply line/motor`;
-          await upsertSettings({
-            faults: {
-              isRefillWatchdogFault: true,
-              refillFaultReason: reason,
-            },
-          });
-          await syncSystemAlertsToDb([
-            {
-              id: 'alt-refill-watchdog-fault',
-              code: 'REFILL_WATCHDOG',
-              timestamp: 'Just now',
-              severity: 'critical',
-              title: 'Tank Refill Pipeline Issue Detected',
-              description: reason,
-              active: true,
-            },
-          ]);
-          stateChanged = true;
-        }
+      // 1. Tank Refill Watchdog — Single Source of Truth in serverEngine.ts
+      const wdRes = await evaluateTankRefillWatchdog(espRuntime, settingsDoc, now);
+      if (wdRes.stateChanged) {
+        stateChanged = true;
       }
 
       // 2. Sub-minute Low-Level Delay countdown
@@ -753,7 +719,10 @@ app.post('/api/settings', async (req, res) => {
     });
 
     const now = Date.now();
-    const evalRes = runServerIrrigationEvaluation(espRuntime, updatedDoc, now);
+    if (!updatedDoc.hardwareSettings.tankMonitoringEnabled) {
+      await clearTankFaultsWhenDisabled(espRuntime, updatedDoc);
+    }
+    const evalRes = runServerIrrigationEvaluation(espRuntime, getPersistedSettings(), now);
     if (evalRes.faultsChanged || evalRes.zonesChanged) {
       await upsertSettings({
         zones: evalRes.finalEval.zones,

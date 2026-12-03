@@ -342,7 +342,7 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (Array.isArray(data.alerts)) {
             setPersistedServerAlerts(data.alerts);
           }
-          if (Array.isArray(data.zones)) {
+          if (Array.isArray(data.zones) && !simulationModeRef.current) {
             setRawZones(data.zones);
           }
         }
@@ -607,6 +607,19 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       // 0% / 100% Anti-Ripple Sub-Minute Delay Timers (< 60 sec)
+      if (!hardwareSettings.tankMonitoringEnabled) {
+        // Auto-clear tank faults/latches/timers immediately when Tank Monitoring is OFF
+        if (refillMotorRef.current !== 'IDLE') setRefillMotorState('IDLE');
+        if (isRefillWatchdogFault) {
+          setIsRefillWatchdogFault(false);
+          setRefillFaultReason(undefined);
+        }
+        if (tankSensorFault) setTankSensorFault(false);
+        setLowLevelTimer(null);
+        setFullLevelTimer(null);
+        setRefillStartSnapshot(null);
+      }
+
       if (hardwareSettings.tankMonitoringEnabled) {
         // Immediate check: If tank is full and delay timer is disabled, ensure refill motor is stopped immediately
         setTankLevelPctState(currentPct => {
@@ -623,29 +636,31 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return currentPct;
         });
 
-        // Tank Refill Watchdog evaluation while refilling
+        // Tank Refill Watchdog in Real Mode is evaluated strictly by serverEngine.ts (SSOT).
+        // Only evaluate locally when in Demo Mode (simulationMode).
         if (
+          simulationModeRef.current &&
           refillMotorRef.current === 'REFILLING' &&
           hardwareSettings.tankMonitoringEnabled &&
           hardwareSettings.refillWatchdogEnabled &&
           refillStartSnapshot &&
           !tankSensorFault
         ) {
-          const elapsedMs = Date.now() - refillStartSnapshot.startTimeMs;
-          const timeoutMs = (hardwareSettings.refillWatchdogTimeoutMinutes || 3) * 60 * 1000;
+          const elapsedSec = (Date.now() - refillStartSnapshot.startTimeMs) / 1000;
+          const windowSec =
+            hardwareSettings.refillWatchdogTimeoutSeconds && hardwareSettings.refillWatchdogTimeoutSeconds > 0
+              ? hardwareSettings.refillWatchdogTimeoutSeconds
+              : Math.max(1, Math.round((hardwareSettings.refillWatchdogTimeoutMinutes || 3) * 60));
           const minGain = hardwareSettings.refillWatchdogMinGainPct ?? 5;
           const gain = tankLevelPct - refillStartSnapshot.startPct;
-          if (elapsedMs >= timeoutMs && gain < minGain) {
+          if (elapsedSec >= windowSec && gain < minGain) {
+            const windowLabel =
+              windowSec < 60 ? `${windowSec} sec` : `${Number((windowSec / 60).toFixed(1))} min`;
             setRefillMotorState('IDLE');
             setIsRefillWatchdogFault(true);
-            const reason = `Refill Pipeline Issue: Tank did not gain ${minGain}% in ${hardwareSettings.refillWatchdogTimeoutMinutes} min — check supply line/motor`;
+            const reason = `Refill Pipeline Issue: Tank did not gain ${minGain}% in ${windowLabel} — check supply line/motor`;
             setRefillFaultReason(reason);
             setRefillStartSnapshot(null);
-            fetch('/api/actuator/command', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ refillMotor: 'OFF' }),
-            }).catch(() => {});
           }
         }
 
@@ -1529,8 +1544,43 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const toggleSimulationMode = useCallback(() => {
     const nextSim = !simulationModeRef.current;
     setSimulationMode(nextSim);
+
+    if (nextSim) {
+      // Turning Demo Mode ON: initialize simulated sensors to healthy defaults (~55%)
+      // and clear leftover real-hardware ERR / Watchdog lockouts.
+      setSimulateWatchdogZoneId(undefined);
+      setSimulateLowFlowPipe(false);
+      setSimulatedFlowRateLpm(undefined);
+      setLowFlowLockout(false);
+      setLowFlowLockoutReason(undefined);
+      setIsRefillWatchdogFault(false);
+      setRefillFaultReason(undefined);
+      setTankSensorFault(false);
+      setRefillMotorState('IDLE');
+      setLowLevelTimer(null);
+      setFullLevelTimer(null);
+      setRefillStartSnapshot(null);
+      setTankLevelPctState(prev => (prev <= 0 || tankSensorFault ? 60 : prev));
+      setRawZones(prev =>
+        prev.map(z => ({
+          ...z,
+          isWatchdogLocked: false,
+          isLockedOut: false,
+          watchdogFaultReason: undefined,
+          watchdogTimerSeconds: 0,
+          currentAvgMoisture: 55,
+          probes: z.probes.map(p => ({
+            ...p,
+            status: 'active' as const,
+            currentMoisture: 55,
+            currentRawAdc: 2146,
+          })),
+        }))
+      );
+    }
+
     persistSettingsToServer({ simulationMode: nextSim });
-  }, [persistSettingsToServer]);
+  }, [persistSettingsToServer, setRefillMotorState, tankSensorFault]);
 
   const setPollingFrequency = useCallback((freq: number) => {
     setPollingFrequencySec(freq);
@@ -1560,6 +1610,27 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const updateHardwareSettings = useCallback((settingsUpdate: Partial<HardwareSettings>) => {
     const updated = { ...hardwareSettingsRef.current, ...settingsUpdate };
     setHardwareSettings(updated);
+    if (settingsUpdate.tankMonitoringEnabled === false) {
+      setIsRefillWatchdogFault(false);
+      setRefillFaultReason(undefined);
+      setRefillMotorState('IDLE');
+      setLowLevelTimer(null);
+      setFullLevelTimer(null);
+      setRefillStartSnapshot(null);
+      setTankSensorFault(false);
+      setPersistedServerAlerts(prev =>
+        prev.filter(
+          a =>
+            ![
+              'alt-refill-watchdog-fault',
+              'alt-refill-latch',
+              'alt-tank-lockout',
+              'alt-tank-sensor-fault',
+              'alt-low-level-delay',
+            ].includes(a.id)
+        )
+      );
+    }
     try {
       localStorage.setItem('swift_tank_settings', JSON.stringify(updated));
     } catch {}

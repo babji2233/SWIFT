@@ -1,15 +1,15 @@
 {
-  "emptyDistanceCm": 24.1,
-  "fullDistanceCm": 5.4,
-  "tankCapacityLiters": 1.85,
+  "emptyDistanceCm": 120,
+  "fullDistanceCm": 20,
+  "tankCapacityLiters": 1000,
   "lowLevelDelayEnabled": false,
   "lowLevelDelaySeconds": 10,
   "fullLevelDelayEnabled": false,
-  "fullLevelDelaySeconds": 10,
+  "fullLevelDelaySeconds": 15,
   "ultrasonicTrigPin": 5,
-  "ultrasonicEchoPin": 18,
-  "refillMotorPin": 14,
+  "ultrasonicEchoPin": 16,
+  "refillMotorPin": 17,
   "refillWatchdogEnabled": true,
   "refillWatchdogMinGainPct": 5,
-  "refillWatchdogTimeoutMinutes": 3
+  "refillWatchdogTimeoutMinutes": 0.16666666666666666
 }

@@ -2343,4 +2343,74 @@ test('Zone Watchdog / No Active Sensors: suppressed when zone mode is OFF or Dem
   assert.equal(autoRes.alerts.some(a => a.id.startsWith('alt-wd-')), true);
 });
 
+test('Tank Refill Watchdog SSOT (exact seconds) & Auto-Clear when Tank Monitoring is OFF', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swift-tank-wd-'));
+  const fallbackFile = path.join(tmpDir, 'state.json');
+  try {
+    const { initDatabase, getPersistedSettings, upsertSettings } = await import('../../serverDb');
+    const {
+      createInitialRuntimeState,
+      evaluateTankRefillWatchdog,
+      resolveTankRefillWatchdogWindowSec,
+    } = await import('../../serverEngine');
+
+    await initDatabase({ fallbackPath: fallbackFile, skipMongoConnect: true });
+    await upsertSettings({
+      hardwareSettings: {
+        ...mockSettings,
+        tankMonitoringEnabled: true,
+        refillWatchdogEnabled: true,
+        refillWatchdogMinGainPct: 5,
+        refillWatchdogTimeoutSeconds: 10,
+        refillWatchdogTimeoutMinutes: 10 / 60,
+      },
+    });
+
+    const settingsDoc = getPersistedSettings();
+    assert.equal(resolveTankRefillWatchdogWindowSec(settingsDoc.hardwareSettings), 10);
+
+    const runtime = createInitialRuntimeState(settingsDoc);
+    const t0 = 1_700_300_000_000;
+    runtime.rawTankDistanceCm = 120; // 0% for mockSettings (empty=120, full=20)
+    runtime.actuatorCommands.refillMotor = 'ON';
+    runtime.isRefillLatched = true;
+    runtime.refillStartSnapshot = { startPct: 0, startTimeMs: t0 };
+
+    // At 9.5s: should NOT trip yet
+    const rEarly = await evaluateTankRefillWatchdog(runtime, getPersistedSettings(), t0 + 9500);
+    assert.equal(rEarly.faultTriggered, false);
+    assert.equal(runtime.actuatorCommands.refillMotor, 'ON');
+
+    // At 10.0s: trips immediately, turns refillMotor OFF, latches fault
+    const rTrip = await evaluateTankRefillWatchdog(runtime, getPersistedSettings(), t0 + 10000);
+    assert.equal(rTrip.faultTriggered, true);
+    assert.equal(runtime.actuatorCommands.refillMotor, 'OFF');
+    assert.equal(getPersistedSettings().faults.isRefillWatchdogFault, true);
+
+    // Disable Tank Monitoring -> auto-clears fault, forces refillMotor OFF, and never blocks irrigation
+    await upsertSettings({
+      hardwareSettings: {
+        ...getPersistedSettings().hardwareSettings,
+        tankMonitoringEnabled: false,
+      },
+    });
+    const rClear = await evaluateTankRefillWatchdog(runtime, getPersistedSettings(), t0 + 11000);
+    assert.equal(rClear.stateChanged, true);
+    assert.equal(getPersistedSettings().faults.isRefillWatchdogFault, false);
+    assert.equal(runtime.actuatorCommands.refillMotor, 'OFF');
+
+    const evalOff = evaluateSystemState({
+      zones: [mockZone1],
+      tankCurrentPct: 0,
+      tankSensorFault: true,
+      rainDetected: false,
+      hardwareSettings: { ...mockSettings, tankMonitoringEnabled: false },
+    });
+    assert.equal(evalOff.telemetry.tankLockoutActive, false);
+    assert.equal(evalOff.alerts.some(a => a.id.includes('tank') || a.id.includes('refill')), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 

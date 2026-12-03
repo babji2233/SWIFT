@@ -265,26 +265,32 @@ export function evaluateSystemState(input: SystemEvaluationInput): SystemEvaluat
   const alerts: AlertItem[] = [];
 
   // A. TANK HARD LOCKOUT & REFILL LATCHING (Non-Negotiable Dry-Run Protection)
-  const isSensorFault = Boolean(
-    input.tankSensorFault ||
-    (input.rawTankDistanceCm !== undefined && input.rawTankDistanceCm <= 0)
-  );
+  const tankEnabled = Boolean(hardwareSettings.tankMonitoringEnabled);
+  const isSensorFault =
+    tankEnabled &&
+    Boolean(
+      input.tankSensorFault ||
+        (input.rawTankDistanceCm !== undefined && input.rawTankDistanceCm <= 0)
+    );
 
   // When sensor is faulty (e.g. disconnected wire <= 0 cm):
   // Pause irrigation safely, and DO NOT trigger refill latching on invalid readings.
-  const isRefilling = !isSensorFault && input.refillMotorState === 'REFILLING';
+  const isRefilling = tankEnabled && !isSensorFault && input.refillMotorState === 'REFILLING';
   const isLowLevelDelayed =
-    !isSensorFault && Boolean(input.lowLevelTimerRemainingSeconds && input.lowLevelTimerRemainingSeconds > 0);
+    tankEnabled &&
+    !isSensorFault &&
+    Boolean(input.lowLevelTimerRemainingSeconds && input.lowLevelTimerRemainingSeconds > 0);
 
   // When refilling, irrigation pump is locked out until 100%.
   // When tank <= 0 (or <= 0.5%), lock out UNLESS low-level anti-ripple delay timer is active.
   // When sensor fault occurs, lock out immediately.
   const isLowTrigger = Math.round(tankCurrentPct) <= 0 || tankCurrentPct <= 0.5;
   const isTankDry =
-    hardwareSettings.tankMonitoringEnabled &&
-    (isSensorFault || isRefilling || (!isLowLevelDelayed && isLowTrigger));
+    tankEnabled && (isSensorFault || isRefilling || (!isLowLevelDelayed && isLowTrigger));
 
-  const tankLockoutMessage = isSensorFault
+  const tankLockoutMessage = !tankEnabled
+    ? undefined
+    : isSensorFault
     ? 'TANK SENSOR FAULT (ERR): Ultrasonic sensor disconnected or invalid reading (<= 0 cm). Irrigation suspended for safety.'
     : isRefilling
     ? 'TANK REFILLING (0% Triggered): Irrigation paused until tank reaches 100%.'

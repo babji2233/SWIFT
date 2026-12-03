@@ -1540,13 +1540,18 @@ export const SettingsPage: React.FC = () => {
                       <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-1">
                         <TimerUnitInput
                           label="Within Time Window *"
-                          totalSeconds={(tankForm.refillWatchdogTimeoutMinutes ?? 3) * 60}
+                          totalSeconds={
+                            tankForm.refillWatchdogTimeoutSeconds && tankForm.refillWatchdogTimeoutSeconds > 0
+                              ? tankForm.refillWatchdogTimeoutSeconds
+                              : Math.round((tankForm.refillWatchdogTimeoutMinutes ?? 3) * 60)
+                          }
                           defaultUnit="min"
                           minSeconds={10}
                           onChangeSeconds={sec =>
                             setTankForm({
                               ...tankForm,
-                              refillWatchdogTimeoutMinutes: Math.max(0.1, Number((sec / 60).toFixed(2))),
+                              refillWatchdogTimeoutSeconds: sec,
+                              refillWatchdogTimeoutMinutes: sec / 60,
                             })
                           }
                           helperText="Time allowed to achieve gain (default: 3 min)"

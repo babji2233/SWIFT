@@ -132,6 +132,146 @@ export function computeRuntimeTankMetrics(
 }
 
 /**
+ * Single Source of Truth for Tank Refill Watchdog timeout window in exact seconds.
+ * Avoids 0.17 min rounding mismatches or hardcoded 30s fallbacks.
+ */
+export function resolveTankRefillWatchdogWindowSec(hw: HardwareSettings): number {
+  if (hw.refillWatchdogTimeoutSeconds !== undefined && hw.refillWatchdogTimeoutSeconds > 0) {
+    return Math.max(1, Math.round(hw.refillWatchdogTimeoutSeconds));
+  }
+  return Math.max(1, Math.round((hw.refillWatchdogTimeoutMinutes || 3) * 60));
+}
+
+const TANK_ALERT_IDS = [
+  'alt-refill-watchdog-fault',
+  'alt-refill-latch',
+  'alt-tank-lockout',
+  'alt-tank-sensor-fault',
+  'alt-low-level-delay',
+];
+
+/**
+ * Auto-clears tank refill faults, latches, timers, and tank alerts whenever
+ * Tank Monitoring is disabled (tankMonitoringEnabled === false).
+ */
+export async function clearTankFaultsWhenDisabled(
+  runtime: EspRuntimeState,
+  settingsDoc: PersistedSettingsDoc
+): Promise<boolean> {
+  if (settingsDoc.hardwareSettings.tankMonitoringEnabled) {
+    return false;
+  }
+
+  let changed = false;
+  if (
+    runtime.isRefillLatched ||
+    runtime.actuatorCommands.refillMotor !== 'OFF' ||
+    runtime.refillStartSnapshot !== null ||
+    runtime.lowLevelTimerRemainingSeconds !== null ||
+    runtime.fullLevelTimerRemainingSeconds !== null ||
+    runtime.tankSensorFault
+  ) {
+    runtime.isRefillLatched = false;
+    runtime.actuatorCommands.refillMotor = 'OFF';
+    runtime.refillStartSnapshot = null;
+    runtime.lowLevelTimerRemainingSeconds = null;
+    runtime.fullLevelTimerRemainingSeconds = null;
+    runtime.tankSensorFault = false;
+    changed = true;
+  }
+
+  if (settingsDoc.faults.isRefillWatchdogFault || settingsDoc.faults.refillFaultReason) {
+    await upsertSettings({
+      faults: {
+        isRefillWatchdogFault: false,
+        refillFaultReason: undefined,
+      },
+    });
+    changed = true;
+  }
+
+  const cachedAlerts = getCachedAlerts();
+  const hasActiveTankAlert = cachedAlerts.some(
+    a => a.active && (TANK_ALERT_IDS.includes(a.id) || a.code === 'REFILL_WATCHDOG')
+  );
+  if (hasActiveTankAlert) {
+    for (const id of TANK_ALERT_IDS) {
+      await resolveAlertsInDb({ alertId: id, resolvedLabel: 'Tank Monitoring Disabled' });
+    }
+    changed = true;
+  }
+
+  return changed;
+}
+
+/**
+ * Single Source of Truth for Tank Refill Watchdog evaluation on the server.
+ * Uses exact saved watchdogWindowSec (e.g. 10s when set to 10 sec).
+ */
+export async function evaluateTankRefillWatchdog(
+  runtime: EspRuntimeState,
+  settingsDoc: PersistedSettingsDoc,
+  now: number
+): Promise<{ stateChanged: boolean; faultTriggered: boolean }> {
+  const hw = settingsDoc.hardwareSettings;
+  if (!hw.tankMonitoringEnabled) {
+    const cleared = await clearTankFaultsWhenDisabled(runtime, settingsDoc);
+    return { stateChanged: cleared, faultTriggered: false };
+  }
+
+  const rawDist = runtime.rawTankDistanceCm ?? runtime.rawTelemetry?.tankDistanceCm ?? null;
+  const tankCalc = computeRuntimeTankMetrics(rawDist, hw);
+  const currentPct = tankCalc.tankLevelPct ?? 0;
+
+  if (
+    runtime.actuatorCommands.refillMotor === 'ON' &&
+    hw.refillWatchdogEnabled &&
+    runtime.refillStartSnapshot &&
+    tankCalc.hasReading &&
+    !tankCalc.tankSensorFault
+  ) {
+    const windowSec = resolveTankRefillWatchdogWindowSec(hw);
+    const elapsedSec = (now - runtime.refillStartSnapshot.startTimeMs) / 1000;
+    const gainPct = currentPct - runtime.refillStartSnapshot.startPct;
+    const minGainPct = hw.refillWatchdogMinGainPct ?? 5;
+
+    if (elapsedSec >= windowSec && gainPct < minGainPct) {
+      const windowLabel =
+        windowSec < 60
+          ? `${windowSec} sec`
+          : `${Number((windowSec / 60).toFixed(1))} min`;
+      console.warn(
+        `[WATCHDOG] Tank Refill Fault: Gained ${gainPct.toFixed(1)}% in ${elapsedSec.toFixed(1)}s (window ${windowLabel}).`
+      );
+      runtime.actuatorCommands.refillMotor = 'OFF';
+      runtime.isRefillLatched = false;
+      runtime.refillStartSnapshot = null;
+      const reason = `Refill Pipeline Issue: Tank did not gain ${minGainPct}% in ${windowLabel} — check supply line/motor`;
+      await upsertSettings({
+        faults: {
+          isRefillWatchdogFault: true,
+          refillFaultReason: reason,
+        },
+      });
+      await syncSystemAlertsToDb([
+        {
+          id: 'alt-refill-watchdog-fault',
+          code: 'REFILL_WATCHDOG',
+          timestamp: 'Just now',
+          severity: 'critical',
+          title: 'Tank Refill Pipeline Issue Detected',
+          description: reason,
+          active: true,
+        },
+      ]);
+      return { stateChanged: true, faultTriggered: true };
+    }
+  }
+
+  return { stateChanged: false, faultTriggered: false };
+}
+
+/**
  * Runs 2-phase irrigation evaluation on server, preserving 5-second pump priming grace
  * on OFF -> ON transitions and server-side Safety 4 Low-Flow Latching.
  */
@@ -359,7 +499,7 @@ export async function processEsp32Sync(
   now = Date.now()
 ) {
   const { deviceId, telemetry } = payload;
-  const settingsDoc = getPersistedSettings();
+  let settingsDoc = getPersistedSettings();
   const hw = settingsDoc.hardwareSettings;
 
   const elapsedSec =
@@ -381,7 +521,7 @@ export async function processEsp32Sync(
 
   runtime.rawTankDistanceCm = rawTankDist;
   const tankCalc = computeRuntimeTankMetrics(rawTankDist, hw);
-  runtime.tankSensorFault = tankCalc.tankSensorFault;
+  runtime.tankSensorFault = hw.tankMonitoringEnabled ? tankCalc.tankSensorFault : false;
 
   if (telemetry) {
     runtime.rawTelemetry = {
@@ -394,8 +534,10 @@ export async function processEsp32Sync(
     };
   }
 
-  // 0% / 100% Tank Latching & Sub-Minute Delay Timers
-  if (!tankCalc.tankSensorFault && tankCalc.tankLevelPct !== null) {
+  // 0% / 100% Tank Latching & Sub-Minute Delay Timers (only when Tank Monitoring is ON)
+  if (!hw.tankMonitoringEnabled) {
+    await clearTankFaultsWhenDisabled(runtime, settingsDoc);
+  } else if (!tankCalc.tankSensorFault && tankCalc.tankLevelPct !== null) {
     const tankPercent = tankCalc.tankLevelPct;
     const isFullTrigger = Math.round(tankPercent) >= 100 || tankPercent >= 99.5;
     const isLowTrigger = Math.round(tankPercent) <= 0 || tankPercent <= 0.5;
@@ -439,6 +581,10 @@ export async function processEsp32Sync(
       }
     }
   }
+
+  // Evaluate Tank Refill Watchdog strictly in serverEngine using exact saved window seconds
+  await evaluateTankRefillWatchdog(runtime, getPersistedSettings(), now);
+  settingsDoc = getPersistedSettings();
 
   // Lookup calibrated probe ADC bounds from saved zones in MongoDB
   const incomingRawProbes: { pin: number; rawAdc: number; dryAdc?: number; wetAdc?: number }[] =

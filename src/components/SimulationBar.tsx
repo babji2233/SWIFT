@@ -34,10 +34,7 @@ export const SimulationBar: React.FC = () => {
     resetSimulations,
   } = useSwift();
 
-  // Find Zone 1 for probe testing
   const zone1 = activeZones.find(z => z.id === 'zone-1') || activeZones[0];
-  const s1Moisture = zone1?.probes[0]?.currentMoisture ?? 36;
-  const s2Moisture = zone1?.probes[1]?.currentMoisture ?? 48;
   const flowRateVal = simulatedFlowRateLpm ?? telemetry.systemFlowRateLpm;
 
   return (
@@ -129,50 +126,48 @@ export const SimulationBar: React.FC = () => {
           </div>
         </div>
 
-        {/* Slider 2: Zone 1 Soil S1 (0-100%) */}
-        {zone1 && zone1.probes[0] && (
-          <div className="flex items-center justify-between gap-2 bg-slate-900 px-3 py-1.5 rounded border border-slate-800">
-            <div className="flex items-center gap-1.5 text-slate-300">
-              <Activity className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="font-medium whitespace-nowrap">Zone 1 - S1:</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={s1Moisture}
-                onChange={e => setProbeMoisture(zone1.id, zone1.probes[0].id, Number(e.target.value))}
-                className="w-20 accent-emerald-500 cursor-pointer"
-              />
-              <span className="font-mono text-[11px] font-bold text-emerald-400 w-8 text-right">
-                {s1Moisture}%
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Slider 3: Zone 1 Soil S2 (0-100%) */}
-        {zone1 && zone1.probes[1] && (
-          <div className="flex items-center justify-between gap-2 bg-slate-900 px-3 py-1.5 rounded border border-slate-800">
-            <div className="flex items-center gap-1.5 text-slate-300">
-              <Activity className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-              <span className="font-medium whitespace-nowrap">Zone 1 - S2:</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={s2Moisture}
-                onChange={e => setProbeMoisture(zone1.id, zone1.probes[1].id, Number(e.target.value))}
-                className="w-20 accent-teal-500 cursor-pointer"
-              />
-              <span className="font-mono text-[11px] font-bold text-teal-400 w-8 text-right">
-                {s2Moisture}%
-              </span>
-            </div>
-          </div>
+        {/* Dynamic Per-Zone & Per-Sensor Sliders (All configured zones & probes) */}
+        {activeZones.map((zone, zIdx) =>
+          zone.probes.map((probe, pIdx) => {
+            const val = probe.currentMoisture ?? 55;
+            const zoneShort = zone.name.split('—')[0].trim() || `Zone ${zIdx + 1}`;
+            return (
+              <div
+                key={`${zone.id}-${probe.id}`}
+                className="flex items-center justify-between gap-2 bg-slate-900 px-3 py-1.5 rounded border border-slate-800"
+              >
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <Activity
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      pIdx % 2 === 0 ? 'text-emerald-400' : 'text-teal-400'
+                    }`}
+                  />
+                  <span className="font-medium whitespace-nowrap">
+                    {zoneShort} - S{pIdx + 1}:
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={val}
+                    onChange={e => setProbeMoisture(zone.id, probe.id, Number(e.target.value))}
+                    className={`w-20 cursor-pointer ${
+                      pIdx % 2 === 0 ? 'accent-emerald-500' : 'accent-teal-500'
+                    }`}
+                  />
+                  <span
+                    className={`font-mono text-[11px] font-bold w-8 text-right ${
+                      pIdx % 2 === 0 ? 'text-emerald-400' : 'text-teal-400'
+                    }`}
+                  >
+                    {val}%
+                  </span>
+                </div>
+              </div>
+            );
+          })
         )}
 
         {/* Slider 4: Simulated Flow Rate (0-20 L/min) */}
