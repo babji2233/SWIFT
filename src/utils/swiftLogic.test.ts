@@ -47,6 +47,7 @@ import {
   getZonePumpBadgeState,
   checkSensorSpreadWarning,
   validateCyclicInputs,
+  validateCyclicDurationSeconds,
   validateTankDistanceSettings,
   NOMINAL_ZONE_FLOW_RATE,
 } from './safetyRules';
@@ -2408,6 +2409,84 @@ test('Tank Refill Watchdog SSOT (exact seconds) & Auto-Clear when Tank Monitorin
     });
     assert.equal(evalOff.telemetry.tankLockoutActive, false);
     assert.equal(evalOff.alerts.some(a => a.id.includes('tank') || a.id.includes('refill')), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Unit-Safe Cyclic Timer Validation (seconds) & Demo Hardware Relays LIVE Toggle', async () => {
+  // 1. 20 sec < 1 min (60 sec) validates cleanly
+  const ok = validateCyclicDurationSeconds(60, 20);
+  assert.equal(ok.isValid, true);
+  assert.equal(Object.keys(ok.errors).length, 0);
+
+  // Equal or greater runtime is rejected
+  const bad = validateCyclicDurationSeconds(60, 60);
+  assert.equal(bad.isValid, false);
+  assert.ok(bad.errors.runtimeMinutes);
+
+  // 2. Demo Hardware Relays OFF vs LIVE in /api/esp32/sync (without logging to history)
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swift-demo-live-'));
+  const fallbackFile = path.join(tmpDir, 'state.json');
+  try {
+    const { createConfiguredApp, stopBackgroundEngineTicker } = await import('../../server');
+    const app = await createConfiguredApp({
+      fallbackPath: fallbackFile,
+      skipMongoConnect: true,
+      startTicker: false,
+    });
+    const server = await new Promise<http.Server>(resolve => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const addr = server.address() as { port: number };
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      // Enable Demo Mode
+      await fetch(`${baseUrl}/api/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ simulationMode: true }),
+      });
+
+      // Default OFF -> /api/esp32/sync returns OFF / CLOSED even if commands are pushed
+      await fetch(`${baseUrl}/api/actuator/command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ demoRelaysLive: false, mainPump: 'ON', valves: { '25': 'OPEN' } }),
+      });
+      const syncOff = await (
+        await fetch(`${baseUrl}/api/esp32/sync`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId: 'ESP32-DEMO', token: 'tok', telemetry: { flowRateLpm: 0, tankDistanceCm: 10, probes: [] } }),
+        })
+      ).json();
+      assert.equal(syncOff.commands.mainPump, 'OFF');
+      assert.equal(syncOff.commands.valves['25'], 'CLOSED');
+
+      // Toggle LIVE -> /api/esp32/sync returns active Demo commands without logging to MongoDB history
+      await fetch(`${baseUrl}/api/actuator/command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ demoRelaysLive: true, mainPump: 'ON', refillMotor: 'OFF', valves: { '25': 'OPEN' } }),
+      });
+      const syncLive = await (
+        await fetch(`${baseUrl}/api/esp32/sync`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId: 'ESP32-DEMO', token: 'tok', telemetry: { flowRateLpm: 0, tankDistanceCm: 10, probes: [] } }),
+        })
+      ).json();
+      assert.equal(syncLive.commands.mainPump, 'ON');
+      assert.equal(syncLive.commands.valves['25'], 'OPEN');
+
+      const histRes = await (await fetch(`${baseUrl}/api/history`)).json();
+      assert.equal(histRes.history.length, 0, 'Demo LIVE runs must NOT log to MongoDB real history');
+    } finally {
+      stopBackgroundEngineTicker();
+      await new Promise<void>(resolve => server.close(() => resolve()));
+    }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

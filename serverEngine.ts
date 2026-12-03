@@ -44,6 +44,7 @@ export interface EspRuntimeState {
   pumpStartedAtMs: number | null;
   lastHistorySavedMs: number;
   lastServerEvalMs: number;
+  demoRelaysLive: boolean;
   rawTelemetry: {
     rainDetected: boolean;
     flowRateLpm: number;
@@ -82,6 +83,7 @@ export function createInitialRuntimeState(settingsDoc: PersistedSettingsDoc): Es
     pumpStartedAtMs: null,
     lastHistorySavedMs: 0,
     lastServerEvalMs: 0,
+    demoRelaysLive: false,
     rawTelemetry: null,
     actuatorCommands: {
       mainPump: 'OFF',
@@ -97,7 +99,7 @@ export function getEffectiveCommands(
   simulationMode: boolean,
   zones: ZoneConfig[]
 ) {
-  if (simulationMode) {
+  if (simulationMode && !runtime.demoRelaysLive) {
     return {
       mainPump: 'OFF' as const,
       refillMotor: 'OFF' as const,
@@ -441,12 +443,14 @@ export function runServerIrrigationEvaluation(
     faultsChanged = true;
   }
 
-  // Update actuator commands & dynamic pins
-  runtime.actuatorCommands = {
-    mainPump: finalEval.telemetry.mainPumpState,
-    refillMotor: runtime.actuatorCommands.refillMotor,
-    valves: extractValveCommands(finalEval.zones, false),
-  };
+  // Update actuator commands & dynamic pins (preserve Demo Mode LIVE relay commands when active)
+  if (!(settingsDoc.simulationMode && runtime.demoRelaysLive)) {
+    runtime.actuatorCommands = {
+      mainPump: finalEval.telemetry.mainPumpState,
+      refillMotor: runtime.actuatorCommands.refillMotor,
+      valves: extractValveCommands(finalEval.zones, false),
+    };
+  }
   runtime.pins = extractDynamicPins(hw, finalEval.zones);
 
   // Merge critical alerts (including refill watchdog if active)

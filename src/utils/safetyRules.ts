@@ -209,6 +209,43 @@ export function validateCyclicInputs(
 }
 
 /**
+ * Unit-safe cyclic timer validation: always compares Cycle Interval and Pump Runtime
+ * in seconds so sub-hour intervals (e.g. 20 sec < 1 min = 60 sec) validate cleanly.
+ */
+export function validateCyclicDurationSeconds(
+  cycleIntervalSeconds: number,
+  runtimeSeconds: number
+): {
+  isValid: boolean;
+  errors: { cycleIntervalHours?: string; runtimeMinutes?: string };
+} {
+  const errors: { cycleIntervalHours?: string; runtimeMinutes?: string } = {};
+  const cycleSec = Math.round(cycleIntervalSeconds);
+  const runSec = Math.round(runtimeSeconds);
+
+  if (isNaN(cycleSec) || cycleSec < 1) {
+    errors.cycleIntervalHours = 'Cycle interval must be at least 1 second.';
+  }
+
+  if (isNaN(runSec) || runSec <= 0) {
+    errors.runtimeMinutes = 'Pump runtime must be greater than 0 seconds.';
+  } else if (cycleSec > 0 && runSec >= cycleSec) {
+    const cycleLabel =
+      cycleSec >= 3600
+        ? `${Number((cycleSec / 3600).toFixed(2))} hr`
+        : cycleSec >= 60
+        ? `${Number((cycleSec / 60).toFixed(2))} min (${cycleSec}s)`
+        : `${cycleSec} sec`;
+    errors.runtimeMinutes = `Pump runtime must be strictly less than cycle interval (${cycleLabel}).`;
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+/**
  * Returns dynamic, reactive status badges for Zone Card Actuation Display.
  * Section 3A:
  * - PUMP: WATERING (Green badge) -> when that zone's valve is open and pump is running.

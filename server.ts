@@ -718,6 +718,9 @@ app.post('/api/settings', async (req, res) => {
       simulationMode: incoming.simulationMode,
     });
 
+    if (!updatedDoc.simulationMode) {
+      espRuntime.demoRelaysLive = false;
+    }
     const now = Date.now();
     if (!updatedDoc.hardwareSettings.tankMonitoringEnabled) {
       await clearTankFaultsWhenDisabled(espRuntime, updatedDoc);
@@ -1057,9 +1060,20 @@ app.get('/api/device/status', (req, res) => {
 
 // Actuator Control Command from Web Dashboard / Refill Override
 app.post('/api/actuator/command', async (req, res) => {
-  const { mainPump, valves, refillMotor, toggleSimulation, resetRefillWatchdogFault, pins } =
+  const { mainPump, valves, refillMotor, toggleSimulation, resetRefillWatchdogFault, pins, demoRelaysLive } =
     req.body || {};
   let settingsDoc = getPersistedSettings();
+
+  if (demoRelaysLive !== undefined) {
+    espRuntime.demoRelaysLive = Boolean(demoRelaysLive);
+    if (!espRuntime.demoRelaysLive) {
+      espRuntime.actuatorCommands = {
+        mainPump: 'OFF',
+        refillMotor: 'OFF',
+        valves: extractValveCommands(settingsDoc.zones, true),
+      };
+    }
+  }
 
   if (resetRefillWatchdogFault) {
     settingsDoc = await upsertSettings({

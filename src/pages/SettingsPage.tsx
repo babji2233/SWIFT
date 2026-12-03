@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useSwift } from '../context/SwiftContext';
 import { HardwareSettings, SoilProbeConfig, ZoneConfig, ZoneMode } from '../types/swift';
-import { validateCyclicInputs, validateTankDistanceSettings } from '../utils/safetyRules';
+import { validateCyclicDurationSeconds, validateTankDistanceSettings } from '../utils/safetyRules';
 import { formatTankVolume, formatTankCapacity } from '../utils/waterCalculations';
 import { TimerUnitInput } from '../components/TimerUnitInput';
 import {
@@ -1984,10 +1984,12 @@ const EditZoneModal: React.FC<EditZoneModalProps> = ({
   const hasInvalidProbes = formData.probes.some(
     p => p.dryAdc <= p.wetAdc || p.dryAdc < 200 || p.dryAdc > 4095 || p.wetAdc < 200 || p.wetAdc > 4095
   );
-  const cyclicValidation = validateCyclicInputs(formData.cycleIntervalHours, formData.runtimeMinutes);
+  const cycleIntervalSec = Math.round((formData.cycleIntervalHours || 0) * 3600);
+  const runtimeSec = Math.round((formData.runtimeMinutes || 0) * 60);
+  const cyclicValidation = validateCyclicDurationSeconds(cycleIntervalSec, runtimeSec);
   const isCyclicInvalid = !cyclicValidation.isValid;
-  const isManualCeilingInvalid = (formData.maxManualRuntimeMinutes || 0) <= 0;
-  const isWatchdogTimeInvalid = (formData.responseWindowMinutes || 0) <= 0;
+  const isManualCeilingInvalid = Math.round((formData.maxManualRuntimeMinutes || 0) * 60) <= 0;
+  const isWatchdogTimeInvalid = Math.round((formData.responseWindowMinutes || 0) * 60) <= 0;
 
   const isFormInvalid =
     sensorCountMismatch ||
@@ -2438,7 +2440,7 @@ const EditZoneModal: React.FC<EditZoneModalProps> = ({
                     defaultUnit="hr"
                     minSeconds={60}
                     onChangeSeconds={sec => {
-                      const hrs = Number((sec / 3600).toFixed(4));
+                      const hrs = sec / 3600;
                       setFormData({ ...formData, cycleIntervalHours: hrs });
                       if (errors.cycleIntervalHours) {
                         setErrors(prev => ({ ...prev, cycleIntervalHours: undefined }));
@@ -2455,7 +2457,7 @@ const EditZoneModal: React.FC<EditZoneModalProps> = ({
                     defaultUnit="min"
                     minSeconds={1}
                     onChangeSeconds={sec => {
-                      const mins = Number((sec / 60).toFixed(2));
+                      const mins = sec / 60;
                       setFormData({ ...formData, runtimeMinutes: mins });
                       if (errors.runtimeMinutes) {
                         setErrors(prev => ({ ...prev, runtimeMinutes: undefined }));
@@ -2477,7 +2479,7 @@ const EditZoneModal: React.FC<EditZoneModalProps> = ({
                   defaultUnit="min"
                   minSeconds={1}
                   onChangeSeconds={sec => {
-                    const mins = Number((sec / 60).toFixed(2));
+                    const mins = sec / 60;
                     setFormData({ ...formData, maxManualRuntimeMinutes: mins });
                   }}
                   helperText="Prevents operator accidental overflow if browser disconnects during manual toggle."

@@ -24,6 +24,8 @@ export const SimulationBar: React.FC = () => {
     activeZones,
     simulationMode,
     toggleSimulationMode,
+    demoHardwareRelaysLive,
+    toggleDemoHardwareRelays,
     serverInfo,
     simulatedFlowRateLpm,
     setSimulatedFlowRate,
@@ -60,6 +62,20 @@ export const SimulationBar: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {simulationMode && (
+            <button
+              onClick={toggleDemoHardwareRelays}
+              className={`px-3 py-1 rounded font-mono font-bold border transition-all cursor-pointer ${
+                demoHardwareRelaysLive
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-400 animate-pulse'
+                  : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+              }`}
+              title="When LIVE, /api/esp32/sync sends active Demo commands to physical ESP32 relays without logging to MongoDB history"
+            >
+              Hardware Relays: {demoHardwareRelaysLive ? 'LIVE' : 'OFF'}
+            </button>
+          )}
+
           <button
             onClick={toggleSimulationMode}
             className={`px-3 py-1 rounded font-bold transition-all cursor-pointer ${

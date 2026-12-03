@@ -56,6 +56,8 @@ interface SwiftContextType {
   // Simulation & Hardware actions
   simulationMode: boolean;
   toggleSimulationMode: () => void;
+  demoHardwareRelaysLive: boolean;
+  toggleDemoHardwareRelays: () => void;
   serverInfo: { ip: string; port: number; syncUrl: string };
   toggleRainSimulation: () => void;
   setTankLevelPct: (pct: number) => void;
@@ -155,10 +157,19 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [refillFaultReason, setRefillFaultReason] = useState<string | undefined>(undefined);
   const [refillStartSnapshot, setRefillStartSnapshot] = useState<{ startPct: number; startTimeMs: number } | null>(null);
 
-  // Refs for atomic immediate POST /api/settings upserts without stale closures
+  // Refs for atomic immediate POST /api/settings upserts & stable 1s timer without stale closures
   const hasHydratedRef = useRef<boolean>(false);
   const simulationModeRef = useRef<boolean>(simulationMode);
   simulationModeRef.current = simulationMode;
+  const [demoHardwareRelaysLive, setDemoHardwareRelaysLive] = useState<boolean>(false);
+  const tankLevelPctRef = useRef<number>(tankLevelPct);
+  tankLevelPctRef.current = tankLevelPct;
+  const refillStartSnapshotRef = useRef<{ startPct: number; startTimeMs: number } | null>(refillStartSnapshot);
+  refillStartSnapshotRef.current = refillStartSnapshot;
+  const isRefillWatchdogFaultRef = useRef<boolean>(isRefillWatchdogFault);
+  isRefillWatchdogFaultRef.current = isRefillWatchdogFault;
+  const tankSensorFaultRef = useRef<boolean>(tankSensorFault);
+  tankSensorFaultRef.current = tankSensorFault;
 
   const persistSettingsToServer = useCallback(
     (patch: {
@@ -607,59 +618,63 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       // 0% / 100% Anti-Ripple Sub-Minute Delay Timers (< 60 sec)
-      if (!hardwareSettings.tankMonitoringEnabled) {
+      if (!hardwareSettingsRef.current.tankMonitoringEnabled) {
         // Auto-clear tank faults/latches/timers immediately when Tank Monitoring is OFF
         if (refillMotorRef.current !== 'IDLE') setRefillMotorState('IDLE');
-        if (isRefillWatchdogFault) {
+        if (isRefillWatchdogFaultRef.current) {
           setIsRefillWatchdogFault(false);
           setRefillFaultReason(undefined);
         }
-        if (tankSensorFault) setTankSensorFault(false);
+        if (tankSensorFaultRef.current) setTankSensorFault(false);
         setLowLevelTimer(null);
         setFullLevelTimer(null);
         setRefillStartSnapshot(null);
       }
 
-      if (hardwareSettings.tankMonitoringEnabled) {
+      if (hardwareSettingsRef.current.tankMonitoringEnabled) {
+        const hwNow = hardwareSettingsRef.current;
+        const curPct = tankLevelPctRef.current;
+
         // Immediate check: If tank is full and delay timer is disabled, ensure refill motor is stopped immediately
-        setTankLevelPctState(currentPct => {
-          const isCurrentlyFull = Math.round(currentPct) >= 100 || currentPct >= 99.5;
-          if (isCurrentlyFull && !hardwareSettings.fullLevelDelayEnabled && refillMotorRef.current === 'REFILLING') {
-            setRefillMotorState('IDLE');
-            setFullLevelTimer(null);
+        const isCurrentlyFull = Math.round(curPct) >= 100 || curPct >= 99.5;
+        if (isCurrentlyFull && !hwNow.fullLevelDelayEnabled && refillMotorRef.current === 'REFILLING') {
+          setRefillMotorState('IDLE');
+          setFullLevelTimer(null);
+          setRefillStartSnapshot(null);
+          if (!simulationModeRef.current) {
             fetch('/api/actuator/command', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ refillMotor: 'OFF' }),
             }).catch(() => {});
           }
-          return currentPct;
-        });
+        }
 
         // Tank Refill Watchdog in Real Mode is evaluated strictly by serverEngine.ts (SSOT).
-        // Only evaluate locally when in Demo Mode (simulationMode).
+        // In Demo Mode (simulationMode), run the configured watchdog using exact seconds.
+        const snap = refillStartSnapshotRef.current;
         if (
           simulationModeRef.current &&
           refillMotorRef.current === 'REFILLING' &&
-          hardwareSettings.tankMonitoringEnabled &&
-          hardwareSettings.refillWatchdogEnabled &&
-          refillStartSnapshot &&
-          !tankSensorFault
+          hwNow.refillWatchdogEnabled &&
+          snap &&
+          !tankSensorFaultRef.current
         ) {
-          const elapsedSec = (Date.now() - refillStartSnapshot.startTimeMs) / 1000;
+          const elapsedSec = (Date.now() - snap.startTimeMs) / 1000;
           const windowSec =
-            hardwareSettings.refillWatchdogTimeoutSeconds && hardwareSettings.refillWatchdogTimeoutSeconds > 0
-              ? hardwareSettings.refillWatchdogTimeoutSeconds
-              : Math.max(1, Math.round((hardwareSettings.refillWatchdogTimeoutMinutes || 3) * 60));
-          const minGain = hardwareSettings.refillWatchdogMinGainPct ?? 5;
-          const gain = tankLevelPct - refillStartSnapshot.startPct;
+            hwNow.refillWatchdogTimeoutSeconds && hwNow.refillWatchdogTimeoutSeconds > 0
+              ? hwNow.refillWatchdogTimeoutSeconds
+              : Math.max(1, Math.round((hwNow.refillWatchdogTimeoutMinutes || 3) * 60));
+          const minGain = hwNow.refillWatchdogMinGainPct ?? 5;
+          const gain = curPct - snap.startPct;
           if (elapsedSec >= windowSec && gain < minGain) {
             const windowLabel =
               windowSec < 60 ? `${windowSec} sec` : `${Number((windowSec / 60).toFixed(1))} min`;
             setRefillMotorState('IDLE');
             setIsRefillWatchdogFault(true);
-            const reason = `Refill Pipeline Issue: Tank did not gain ${minGain}% in ${windowLabel} — check supply line/motor`;
-            setRefillFaultReason(reason);
+            setRefillFaultReason(
+              `Refill Pipeline Issue: Tank did not gain ${minGain}% in ${windowLabel} — check supply line/motor`
+            );
             setRefillStartSnapshot(null);
           }
         }
@@ -668,9 +683,9 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (prevTimer !== null) {
             if (prevTimer <= 1) {
               // Delay elapsed: STOP Irrigation & START Refill Motor if not faulted
-              if (!isRefillWatchdogFault) {
+              if (!isRefillWatchdogFaultRef.current) {
                 setRefillMotorState('REFILLING');
-                setRefillStartSnapshot({ startPct: tankLevelPct, startTimeMs: Date.now() });
+                setRefillStartSnapshot({ startPct: tankLevelPctRef.current, startTimeMs: Date.now() });
                 setRawZones(rz =>
                   rz.map(z => ({
                     ...z,
@@ -679,11 +694,13 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                     manualTimeRemainingSeconds: 0,
                   }))
                 );
-                fetch('/api/actuator/command', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ refillMotor: 'ON' }),
-                }).catch(() => {});
+                if (!simulationModeRef.current) {
+                  fetch('/api/actuator/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refillMotor: 'ON' }),
+                  }).catch(() => {});
+                }
               }
               return null;
             }
@@ -698,11 +715,13 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               // Delay elapsed: STOP Refill Motor & unlock Irrigation Pump
               setRefillMotorState('IDLE');
               setRefillStartSnapshot(null);
-              fetch('/api/actuator/command', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ refillMotor: 'OFF' }),
-              }).catch(() => {});
+              if (!simulationModeRef.current) {
+                fetch('/api/actuator/command', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ refillMotor: 'OFF' }),
+                }).catch(() => {});
+              }
               return null;
             }
             return prevTimer - 1;
@@ -713,18 +732,7 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [
-    hardwareSettings.tankMonitoringEnabled,
-    hardwareSettings.fullLevelDelayEnabled,
-    hardwareSettings.refillWatchdogEnabled,
-    hardwareSettings.refillWatchdogMinGainPct,
-    hardwareSettings.refillWatchdogTimeoutMinutes,
-    refillStartSnapshot,
-    tankLevelPct,
-    tankSensorFault,
-    isRefillWatchdogFault,
-    setRefillMotorState,
-  ]);
+  }, [setRefillMotorState]);
 
   // Monitor pump OFF -> ON transition to trigger 5-second startup grace window (Safety 4)
   useEffect(() => {
@@ -899,21 +907,23 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setHardwareSettings(prev => ({ ...prev, ...data.tankSettings }));
     }
 
-    if (data.faults) {
-      if (data.faults.lowFlowLockout !== undefined) {
-        setLowFlowLockout(Boolean(data.faults.lowFlowLockout));
-        setLowFlowLockoutReason(data.faults.lowFlowLockoutReason);
-      }
-      if (data.faults.isRefillWatchdogFault !== undefined) {
-        setIsRefillWatchdogFault(Boolean(data.faults.isRefillWatchdogFault));
-        setRefillFaultReason(data.faults.refillFaultReason);
-      }
-    } else {
-      if (data.isRefillWatchdogFault !== undefined) {
-        setIsRefillWatchdogFault(Boolean(data.isRefillWatchdogFault));
-      }
-      if (data.refillFaultReason !== undefined) {
-        setRefillFaultReason(data.refillFaultReason);
+    if (!simulationModeRef.current) {
+      if (data.faults) {
+        if (data.faults.lowFlowLockout !== undefined) {
+          setLowFlowLockout(Boolean(data.faults.lowFlowLockout));
+          setLowFlowLockoutReason(data.faults.lowFlowLockoutReason);
+        }
+        if (data.faults.isRefillWatchdogFault !== undefined) {
+          setIsRefillWatchdogFault(Boolean(data.faults.isRefillWatchdogFault));
+          setRefillFaultReason(data.faults.refillFaultReason);
+        }
+      } else {
+        if (data.isRefillWatchdogFault !== undefined) {
+          setIsRefillWatchdogFault(Boolean(data.isRefillWatchdogFault));
+        }
+        if (data.refillFaultReason !== undefined) {
+          setRefillFaultReason(data.refillFaultReason);
+        }
       }
     }
 
@@ -937,22 +947,24 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
 
-    // Do not let live hardware SSE packets overwrite Demo Mode test bench sliders
-    if (simulationModeRef.current && data.type === 'telemetry_sync') {
+    // Do not let live hardware SSE packets overwrite Demo Mode test bench sliders or simulated tank state
+    if (simulationModeRef.current && (data.type === 'telemetry_sync' || data.type === 'actuator_update')) {
       return;
     }
 
-    // Refill motor & delay timers synchronized from backend
-    if (data.commands?.refillMotor !== undefined) {
-      setRefillMotorState(data.commands.refillMotor === 'ON' ? 'REFILLING' : 'IDLE');
-    } else if (data.refillMotorState !== undefined) {
-      setRefillMotorState(data.refillMotorState);
-    }
-    if (data.lowLevelTimerRemainingSeconds !== undefined) {
-      setLowLevelTimer(data.lowLevelTimerRemainingSeconds);
-    }
-    if (data.fullLevelTimerRemainingSeconds !== undefined) {
-      setFullLevelTimer(data.fullLevelTimerRemainingSeconds);
+    // Refill motor & delay timers synchronized from backend (Real Mode only)
+    if (!simulationModeRef.current) {
+      if (data.commands?.refillMotor !== undefined) {
+        setRefillMotorState(data.commands.refillMotor === 'ON' ? 'REFILLING' : 'IDLE');
+      } else if (data.refillMotorState !== undefined) {
+        setRefillMotorState(data.refillMotorState);
+      }
+      if (data.lowLevelTimerRemainingSeconds !== undefined) {
+        setLowLevelTimer(data.lowLevelTimerRemainingSeconds);
+      }
+      if (data.fullLevelTimerRemainingSeconds !== undefined) {
+        setFullLevelTimer(data.fullLevelTimerRemainingSeconds);
+      }
     }
 
     if (Array.isArray(data.zones) && !simulationModeRef.current) {
@@ -1541,9 +1553,58 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setSimulateWatchdogZoneId(zoneId);
   }, []);
 
+  const toggleDemoHardwareRelays = useCallback(() => {
+    setDemoHardwareRelaysLive(prev => {
+      const next = !prev;
+      if (!next) {
+        fetch('/api/actuator/command', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ demoRelaysLive: false }),
+        }).catch(() => {});
+      }
+      return next;
+    });
+  }, []);
+
+  // Sync active Demo Mode commands to physical ESP32 relays ONLY when [Hardware Relays: LIVE] is toggled ON
+  useEffect(() => {
+    if (!simulationMode || !demoHardwareRelaysLive) return;
+    const valveMap: Record<string, 'OPEN' | 'CLOSED'> = {};
+    for (const z of systemEvaluation.zones) {
+      if (!z.isDeleted && z.valvePin) {
+        valveMap[String(z.valvePin)] = z.valveState;
+      }
+    }
+    fetch('/api/actuator/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        demoRelaysLive: true,
+        mainPump: systemEvaluation.telemetry.mainPumpState,
+        refillMotor: systemEvaluation.telemetry.refillMotorState === 'REFILLING' ? 'ON' : 'OFF',
+        valves: valveMap,
+      }),
+    }).catch(() => {});
+  }, [
+    simulationMode,
+    demoHardwareRelaysLive,
+    systemEvaluation.telemetry.mainPumpState,
+    systemEvaluation.telemetry.refillMotorState,
+    systemEvaluation.zones,
+  ]);
+
   const toggleSimulationMode = useCallback(() => {
     const nextSim = !simulationModeRef.current;
     setSimulationMode(nextSim);
+    if (!nextSim) {
+      setDemoHardwareRelaysLive(false);
+      fetch('/api/actuator/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ demoRelaysLive: false }),
+      }).catch(() => {});
+    }
 
     if (nextSim) {
       // Turning Demo Mode ON: initialize simulated sensors to healthy defaults (~55%)
@@ -1686,6 +1747,8 @@ export const SwiftProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setZoneMoisture,
         simulationMode,
         toggleSimulationMode,
+        demoHardwareRelaysLive,
+        toggleDemoHardwareRelays,
         serverInfo,
         toggleRainSimulation,
         setTankLevelPct,
